@@ -60,6 +60,7 @@ class AutosaveUiManagerTest {
         context.setDatabasePath(file);
         LibraryTab libraryTab = mock(LibraryTab.class);
         when(libraryTab.getBibDatabaseContext()).thenReturn(context);
+        when(libraryTab.isModified()).thenReturn(true);
         when(libraryTab.getAutosaveFileState()).thenReturn(Optional.of(loadedState));
         Runnable requestSave = mock(Runnable.class);
         AutosaveUiManager autosaveUiManager = new AutosaveUiManager(
