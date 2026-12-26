@@ -354,7 +354,6 @@ class LibraryTabRetentionTest {
         AutosaveUiManager autosave = createAutosave(tab);
         stateManager.getUndoManager(tab.getBibDatabaseContext()).markChanged();
         JavaFxExtension.awaitEvents();
-        List<CompletableFuture<Void>> runningAutosave = new ArrayList<>();
         List<CompletableFuture<Boolean>> runningAutosave = new ArrayList<>();
 
         JavaFxExtension.invokeAndWait(() -> {
