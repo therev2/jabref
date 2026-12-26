@@ -277,8 +277,7 @@ public class SaveDatabaseAction {
 
         Path targetPath = databasePath.get();
         // [impl->req~jabgui.save.skip-unchanged-library~1]
-        // The journal's saved position says whether the in-memory library differs from the file. A library whose file
-        // vanished from disk is written regardless, so saving recreates it.
+        // A library whose file vanished from disk is written regardless, so saving recreates it.
         boolean skipSave = false;
         synchronized (libraryTab) {
             // A save that is still running owns the file: skipping here must not hide it.
@@ -290,7 +289,7 @@ public class SaveDatabaseAction {
             }
         }
         if (skipSave) {
-            // An earlier save may have written the file but failed to commit it; the journal reports no change then,
+            // An earlier save may have written the file but failed to commit it; isModified() is false then,
             // so this is the only place left to retry the commit.
             if (mayAutoCommit) {
                 commitToGit(targetPath);
