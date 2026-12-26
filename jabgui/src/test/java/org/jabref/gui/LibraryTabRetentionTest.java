@@ -33,7 +33,6 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.HBox;
 
-import org.jabref.gui.autosaveandbackup.AutosaveManager;
 import org.jabref.gui.clipboard.ClipBoardManager;
 import org.jabref.gui.desktop.os.NativeDesktop;
 import org.jabref.gui.dialogs.AutosaveUiManager;
@@ -65,7 +64,6 @@ import org.jabref.logic.util.TaskExecutor;
 import org.jabref.logic.util.io.FileSnapshot;
 import org.jabref.model.database.BibDatabase;
 import org.jabref.model.database.BibDatabaseContext;
-import org.jabref.model.database.event.AutosaveEvent;
 import org.jabref.model.entry.BibEntry;
 import org.jabref.model.entry.BibEntryTypesManager;
 import org.jabref.model.entry.field.StandardField;
@@ -357,9 +355,10 @@ class LibraryTabRetentionTest {
         stateManager.getUndoManager(tab.getBibDatabaseContext()).markChanged();
         JavaFxExtension.awaitEvents();
         List<CompletableFuture<Void>> runningAutosave = new ArrayList<>();
+        List<CompletableFuture<Boolean>> runningAutosave = new ArrayList<>();
 
         JavaFxExtension.invokeAndWait(() -> {
-            runningAutosave.add(CompletableFuture.runAsync(() -> autosave.listen(new AutosaveEvent())));
+            runningAutosave.add(CompletableFuture.supplyAsync(autosave::save));
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             while (!tab.isSaving() && System.nanoTime() < deadline) {
                 Thread.onSpinWait();
@@ -368,7 +367,7 @@ class LibraryTabRetentionTest {
             tabPane.getTabs().remove(tab);
             Event.fireEvent(tab, new Event(tabPane, tab, Tab.CLOSED_EVENT));
         });
-        runningAutosave.getFirst().get(10, TimeUnit.SECONDS);
+        assertFalse(runningAutosave.getFirst().get(10, TimeUnit.SECONDS));
 
         assertTrue(Files.readString(file).contains("{uppercase title}"));
         assertFalse(tab.isSaving());
@@ -385,7 +384,7 @@ class LibraryTabRetentionTest {
         AutosaveUiManager autosave = createAutosave(tab);
         closeTab(tab);
 
-        CompletableFuture.runAsync(() -> autosave.listen(new AutosaveEvent())).get(10, TimeUnit.SECONDS);
+        assertFalse(CompletableFuture.supplyAsync(autosave::save).get(10, TimeUnit.SECONDS));
 
         assertEquals("content on disk", Files.readString(file));
         assertFalse(hasUndoManager);
@@ -403,7 +402,7 @@ class LibraryTabRetentionTest {
         stateManager.getUndoManager(tab.getBibDatabaseContext()).markChanged();
         JavaFxExtension.awaitEvents();
         when(dialogService.showCustomDialogAndWait(any(FXDialog.class))).thenAnswer(invocation -> {
-            CompletableFuture.runAsync(() -> autosave.listen(new AutosaveEvent())).get(10, TimeUnit.SECONDS);
+            assertFalse(CompletableFuture.supplyAsync(autosave::save).get(10, TimeUnit.SECONDS));
             FXDialog dialog = invocation.getArgument(0);
             return dialog.getButtonTypes().stream().filter(button -> button.getButtonData() == choice).findFirst();
         });
@@ -522,8 +521,7 @@ class LibraryTabRetentionTest {
     }
 
     private AutosaveUiManager createAutosave(LibraryTab tab) {
-        return new AutosaveUiManager(tab, mock(DialogService.class), preferences, new BibEntryTypesManager(), stateManager, mock(JournalAbbreviationRepository.class),
-                () -> AutosaveManager.requestSave(tab.getBibDatabaseContext()));
+        return new AutosaveUiManager(tab, mock(DialogService.class), preferences, new BibEntryTypesManager(), stateManager, mock(JournalAbbreviationRepository.class));
     }
 
     @Test
